@@ -2,6 +2,9 @@
 
 This repository (`agentskills`) is dedicated to building and organizing autonomous agent skills for **JoffrieClaw**. When developing, updating, or reviewing any skill in this repository, you MUST adhere to the following strict guidelines:
 
+## 0. Public only (CRITICAL)
+This repository is public. It holds general skills any developer may use. A skill that encodes how paid client work is performed, priced or delivered (diagnostics run for clients, client delivery, engagement method) is proprietary: create it in the private skills repo registered with `git config --global --get-all skills.private`, never here. The global pre-commit and pre-push guard (`check-proprietary.py`) refuses proprietary skills in any other repo.
+
 ## 1. Skill Documentation (CRITICAL)
 Every single skill you create MUST have a primary documentation file named exactly **`SKILL.md`** (or `skill.md`). This file acts as the entry point and manifest for JoffrieClaw's scraper.
 
