@@ -201,9 +201,13 @@ if __name__ == "__main__":
         demo()
         sys.exit(0)
     check = "--check" in sys.argv
+    # Other skill repos (a private one, say) pass their root; one script serves all.
+    repos = [Path(a).resolve() for a in sys.argv[1:] if not a.startswith("--")] or [REPO]
     dests = destinations()
-    lines = [("DRIFT " if check else "linked ") + l for l in link_all(dests=dests, check=check)]
-    lines += collect(dests[0], dests[1:], COLLECT_ONLY, {p.name for p in skills()}, check=check)
+    lines = [("DRIFT " if check else "linked ") + l
+             for r in repos for l in link_all(repo=r, dests=dests, check=check)]
+    own = {p.name for r in repos for p in skills(r)}
+    lines += collect(dests[0], dests[1:], COLLECT_ONLY, own, check=check)
     if not check and shutil.which("skillshare"):
         subprocess.run(["skillshare", "sync"], capture_output=True)
     for line in lines:
