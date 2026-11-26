@@ -49,6 +49,7 @@ Aesthetic skills make an interface memorable; this skill makes it convert. The r
 22. **Thumb zone.** Under 768px, primary forms and action buttons render in a `position: sticky`/`fixed` bottom container, in the lower third of the viewport. Never relocate nav to satisfy this — rule 5 wins (the Gaming Bible bottom-menu failure).
 23. **Empty states are onboarding.** `items.length === 0` renders headline + illustration + 1–2 tips + creation CTA. Never bare "No projects found". Same for a focused search bar: recent/popular/personalized suggestions, never a blank panel.
 24. **Real screenshots.** Product landing pages show actual interior screens, not flat marketing covers.
+25. **Design a collection for its real count and its job.** Before laying out anything drawn from data, write down its realistic and worst-case size and what the person does with it: scan, compare, triage, or act on one. Choose the form that serves that job at the worst case, then render it at that count and judge it by doing the job.
 
 ## Before emitting any HTML/React/CSS, run both checks
 
