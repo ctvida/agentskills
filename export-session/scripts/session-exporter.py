@@ -404,10 +404,11 @@ TAGS: [tag1, tag2, tag3, ...]"""
     # of a command whose transcript is still on disk.
     for attempt in (1, 2):
         try:
-            if model in ("claude-p", "claude-p-haiku"):
-                # Use claude -p (subscription, no extra cost)
+            if model in ("claude-p", "claude-p-haiku", "claude-p-sonnet"):
+                # claude -p spends the subscription's session limit; the suffix picks the model
+                pick = ["--model", model.rsplit("-", 1)[1]] if model != "claude-p" else []
                 result = subprocess.run(
-                    ["claude", "-p", prompt],
+                    ["claude", "-p", *pick, prompt],
                     input="",
                     capture_output=True,
                     text=True,
@@ -441,6 +442,12 @@ TAGS: [tag1, tag2, tag3, ...]"""
                     text=True,
                     timeout=30
                 )
+            elif model.startswith("omlx://"):
+                # The local omlx server (OpenAI-compatible); OMLX_URL overrides the default port.
+                # Its models reason before answering, so the budget is larger than 200.
+                result = _call_openrouter(prompt, model.split("://")[1],
+                                          url=os.getenv("OMLX_URL", "http://localhost:8000/v1") + "/chat/completions",
+                                          api_key=os.getenv("OMLX_API_KEY", ""), max_tokens=1500, timeout=300)
             elif model.startswith("openrouter://"):
                 model_name = model.split("://")[1]
                 # OpenRouter API call
@@ -481,24 +488,25 @@ TAGS: [tag1, tag2, tag3, ...]"""
     sys.exit(1)
 
 
-def _call_openrouter(prompt: str, model: str) -> subprocess.CompletedProcess:
-    """Call OpenRouter API for model inference."""
+def _call_openrouter(prompt: str, model: str, url: str = "https://openrouter.ai/api/v1/chat/completions",
+                     api_key: str | None = None, max_tokens: int = 200,
+                     timeout: int | None = None) -> subprocess.CompletedProcess:
+    """One OpenAI-compatible chat call: OpenRouter by default, or a local server (omlx)."""
     import urllib.request
     import json as json_module
 
-    api_key = os.getenv("OPENROUTER_API_KEY")
-    if not api_key:
-        raise ValueError("OPENROUTER_API_KEY not set")
+    if api_key is None:
+        api_key = os.getenv("OPENROUTER_API_KEY")
+        if not api_key:
+            raise ValueError("OPENROUTER_API_KEY not set")
 
-    url = "https://openrouter.ai/api/v1/chat/completions"
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
     data = {
         "model": model,
         "messages": [{"role": "user", "content": prompt}],
-        "max_tokens": 200,
+        "max_tokens": max_tokens,
     }
 
     req = urllib.request.Request(
@@ -509,7 +517,7 @@ def _call_openrouter(prompt: str, model: str) -> subprocess.CompletedProcess:
     )
 
     try:
-        with urllib.request.urlopen(req) as response:
+        with urllib.request.urlopen(req, timeout=timeout) as response:
             result = json_module.loads(response.read())
             text = result["choices"][0]["message"]["content"]
             return subprocess.CompletedProcess(
