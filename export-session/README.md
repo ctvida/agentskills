@@ -26,7 +26,7 @@ agent's context on every invocation.
 4. **Optional: Configure model** (if not using claude -p)
    ```bash
    # For omlx/MLX (Mac):
-   export CLAUDE_EXPORT_MODEL="omlx://hermes-2-pro-mistral"
+   export CLAUDE_EXPORT_MODEL="omlx://Ornith-1.0-9B-4bit"
 
    # For Ollama:
    export CLAUDE_EXPORT_MODEL="ollama://mistral"
@@ -51,7 +51,8 @@ export-session --model claude-p-haiku
 
 export CLAUDE_EXPORT_MODEL="gemini-3.8-flash-medium"
 export CLAUDE_EXPORT_MODEL="claude-p-haiku"
-export CLAUDE_EXPORT_MODEL="omlx://hermes-2-pro-mistral"
+export CLAUDE_EXPORT_MODEL="omlx://Ornith-1.0-9B-4bit"   # local omlx server, localhost:8000 (OMLX_URL)
+export CLAUDE_EXPORT_MODEL="claude-p-sonnet"            # claude-p-haiku too; both spend the session limit
 export CLAUDE_EXPORT_MODEL="ollama://mistral"
 export CLAUDE_EXPORT_MODEL="openrouter://meta-llama/llama-2-7b-chat:free"
 ```
