@@ -479,6 +479,11 @@ TAGS: [tag1, tag2, tag3, ...]"""
 
         except Exception as e:
             print(f"Summary attempt {attempt}/2 failed via {model}: {e}", file=sys.stderr)
+            # agy's quota is a real model being out, not a bad answer: the retry goes to Haiku on the
+            # subscription instead of hitting the same wall (2026-11-30, quota out ~63h).
+            if model.startswith(("gemini", "agy://")) and re.search(r"quota reached|RESOURCE_EXHAUSTED", str(e)):
+                model = "claude-p-haiku"
+                print("  agy quota is out; retrying via claude-p-haiku", file=sys.stderr)
 
     print(
         f"Error: {model} produced no usable summary in 2 attempts. Nothing was written.\n"
@@ -979,6 +984,20 @@ def selftest():
         raise AssertionError("summarizer returned a fallback instead of exiting")
     except SystemExit as e:
         assert e.code == 1, e.code
+
+    # agy out of quota: the second attempt moves to Haiku rather than failing twice on agy.
+    real_run, calls = subprocess.run, []
+    def fake_run(cmd, **kw):
+        calls.append(cmd[0])
+        if cmd[0] == "agy":
+            return subprocess.CompletedProcess(cmd, 3, "", "error: Individual quota reached. Resets in 62h.")
+        return subprocess.CompletedProcess(cmd, 0, "SUMMARY: Fallback works\nTAGS: [a, b]", "")
+    subprocess.run = fake_run
+    try:
+        assert generate_summary_and_tags("x" * 500, DEFAULT_GEMINI) == ("Fallback works", ["a", "b"])
+        assert calls == ["agy", "claude"], calls
+    finally:
+        subprocess.run = real_run
 
     # Test Antigravity IDE transcript parsing (including retry deduplication)
     import tempfile
