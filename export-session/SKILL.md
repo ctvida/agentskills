@@ -1,36 +1,30 @@
 ---
 name: export-session
 description: >-
-  Export agent conversations to searchable markdown with auto-generated summaries and tags.
-  MANDATORY PRE-FLIGHT: Next action is always written (driven by Objective) and verified
-  with the operator before running the export script, unless the operator explicitly stated
-  in the prompt that no verification is needed. Output goes to <repo-root>/.workbench/sessions/
-  organized by semantic tags.
+  Write the project's resume point, then export the agent session to searchable markdown
+  with a summary and tags. Use when the operator says /export-session, asks to save or
+  export a session, or wraps up a working session.
 compatibility: Requires claude CLI (Claude Code), agy CLI (Antigravity), or local inference (Ollama/MLX), or OpenRouter API key. Haiku or equivalent small model recommended.
 ---
 
 # export-session
 
-## MANDATORY PRE-FLIGHT GATE: Resume Point & Verification
+## Pre-flight: resume point, confirmed before export
 
-**STOP. DO NOT call `scripts/export-session.sh` in the first turn.**
+Write and confirm the resume point before calling `scripts/export-session.sh`; the script never runs in the first turn.
 
 When the operator invokes `/export-session`:
 
 1. **Next action is always written unless there is no legitimate next action.**
    - If the project's active objective was completely met (every done-when item settled by a command or file): inspect `backlog.md` (or `BACKLOG.md`). If there are open unblocked engineering tasks or fired triggers, automatically draft the next backlog item into `next_action`. Only propose completion if the project has zero open unblocked items anywhere in `backlog.md` or active plans.
-   - **Operator waits never stall `next_action`:** Manual human actions (sign-offs, external calls, reviews, approvals) belong exclusively in `## Operator next steps`. Frontmatter `next_action` must strictly carry an autonomous, checkable engineering goal for an agent session and must NEVER stall with "Waits on operator" or passive waiting phrases.
-   - Otherwise, a resume point MUST be written.
+   - Otherwise, write a resume point. Operator-only steps go in `## Operator next steps` (see that section).
 2. **Next action is driven by Objective or unblocked Backlog item.**
    - Derive `next_action` directly from `objective.md`, the standing project goal, or the next unblocked item in `backlog.md` / `BACKLOG.md`, not just the micro-task touched last.
    - Follow the required four-part shape: Objective, Plan (a pointer), Standing instruction, Done-when.
    - **Every replaced objective lands in one of two files beside the `_index.md`.** Met: add the old `next_action` verbatim to `BACKLOG-DONE.md` with what settled each done-when item. Not met: it goes verbatim to the top of `BACKLOG.md` (newest first, LIFO: the top item is the next one promoted). The global pre-commit hook backs this up: when a commit changes the Objective part of `next_action` and the old text is in neither file, the hook writes it to the top of `BACKLOG.md` and adds it to that same commit. `KEEP_OBJECTIVE=1` on the commit marks the same objective reworded.
 3. **Verification with the operator:**
    - **Unless stated by the operator in the prompt that no verification is needed** (e.g., "no verification needed", "--no-verify", "just export"):
-     - You MUST pause tool execution immediately.
-     - Present the draft of `next_action` and `## Operator next steps` in your response.
-     - Ask the operator to confirm or edit.
-     - **DO NOT run `scripts/export-session.sh` until the operator confirms.**
+     - Present the draft of `next_action` and `## Operator next steps`, ask the operator to confirm or edit, and run `scripts/export-session.sh` only after they confirm.
    - **If the operator explicitly stated in the prompt that no verification is needed**:
      - Write the resume point to the repo file (`_index.md`) and proceed directly to running `scripts/export-session.sh`.
 
@@ -110,8 +104,7 @@ settled by a command or a file:
 2. **A met objective is not a finished project (Automated Backlog Survey).** When the active objective is met (or when the current plan has closed), `/export-session` MUST inspect the project's backlog (`backlog.md` or `BACKLOG.md`) and any plan with open steps:
    - **Survey backlog items:** Identify open items whose triggers have fired or unblocked engineering tasks.
    - **Auto-draft the next backlog item:** `BACKLOG.md` is newest first (LIFO); take the topmost unblocked item. If an unblocked engineering item exists, `/export-session` must automatically draft that item as the new `next_action` in the required four-part shape (Objective, Plan pointer, Standing instruction, Done-when) rather than leaving the project stalled or clearing the card. Cite the backlog item number, title, and trigger.
-   - **Operator waits never stall `next_action`:** If the next step in the current plan requires manual human action (such as operator review, external sign-off, or credentials), place that requirement exclusively into `## Operator next steps`. Do NOT stall `next_action` with a holding statement like "Waits on operator". Instead, inspect `backlog.md` for independent, unblocked engineering items and draft the next one into `next_action`.
-   - **Completion proposed only when backlog is empty:** Only propose completion when `backlog.md` and active plans hold zero unblocked items. Never conclude a project silently.
+   - **Completion proposed only when backlog is empty:** Only propose completion when `backlog.md` and active plans hold zero unblocked items.
 3. **Propose completion and wait**, only when nothing is open. The operator confirms or names what is
    still open. Never conclude a project silently.
 4. On confirmation, record it through whatever mechanism this repo's
@@ -163,16 +156,11 @@ checkboxes. The cockpit's queue reads that section for every unit
 (`stack.py: operator_steps()`). Its checkbox removes the step, ticks every
 gate item the step names on a `Gate:` line. It does not log a win.
 
-**Strict separation of Operator Waits and Agent Next Actions:**
-Any step requiring manual human action (signing off a review, legal filing, external
-email or call, credential entry, human ruling) belongs exclusively in `## Operator next steps`,
-NEVER in frontmatter `next_action`. Frontmatter `next_action` must strictly carry
-an autonomous, checkable engineering goal for an agent session.
-
-**`next_action` must never stall on a human wait:** A draft `next_action` must
-NEVER begin with "Waits on operator", "WAITING", or describe waiting on human review or approval.
-If the current plan has closed or is blocked waiting on an operator step, inspect `backlog.md`
-(or `BACKLOG.md`) for open unblocked engineering items and promote one to `next_action`.
+**Operator waits stay out of `next_action`.** A step needing human action (a sign-off,
+a legal filing, an external email or call, a credential, a ruling) goes only in
+`## Operator next steps`. `next_action` carries an autonomous, checkable goal for an
+agent session and never opens with "Waits on operator" or "WAITING": when the plan is
+blocked on the operator, promote the next unblocked item from `backlog.md` (or `BACKLOG.md`).
 
 **Never write routine use as a step.** Publishing a post, reviewing or
 approving a draft, logging a week, trying a feature, or anything the
@@ -254,7 +242,7 @@ These turns add no value to the exported record and are stripped before writing 
 
 ### Redaction (protected terms)
 
-Exports are **verbatim**, and they land in a tracked directory. Anything that
+Exports are **verbatim**, and the export folder may be tracked, synced or shared. Anything that
 surfaced in the conversation (including content imported into context from
 personal files like `~/.agents/SOUL.md`) would otherwise be committed.
 
@@ -355,5 +343,4 @@ Note: Test this against Q3 earnings data
 
 - Exports preserve the full conversation verbatim (no editing or summarization of responses)
 - Auto-generated tags are semantic, not action-oriented (e.g., `[architecture, debugging]` not `[todo, wip]`)
-- Files are immutable once created; create a new export to store updated notes
 - Session IDs can be found in `~/.claude/history.jsonl`, via `claude --resume` interactive list, or in `~/.gemini/antigravity-ide/brain/`
