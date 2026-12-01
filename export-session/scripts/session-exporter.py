@@ -366,6 +366,24 @@ def sample_transcript(text: str, budget: int = 6000) -> str:
     )
 
 
+def agy_same_tier(model: str) -> str:
+    """The model `agy models` lists at the retired model's tier (`-low`, `-high`), or "" if none.
+
+    agy retires names (gemini-3.7 on 2026-10-12, gemini-3.8 on 2026-11-30); re-resolving per run keeps
+    exports on agy instead of sending every one to Haiku until someone edits DEFAULT_GEMINI.
+    """
+    name = model.split("://")[-1]
+    tier = name.rsplit("-", 1)[-1]
+    try:
+        out = subprocess.run(["agy", "models"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    if out.returncode != 0:
+        return ""
+    ids = [line.split("\t", 1)[0].strip() for line in out.stdout.splitlines()]
+    return next((i for i in ids if i.startswith("gemini-") and i.endswith("-" + tier) and i != name), "")
+
+
 def generate_summary_and_tags(conversation: str, model: str) -> tuple[str, list[str]]:
     """
     Use Claude to generate a concise summary and semantic tags.
@@ -483,9 +501,11 @@ TAGS: [tag1, tag2, tag3, ...]"""
             # subscription instead of hitting the same wall (2026-11-30, quota out ~63h).
             # A retired model name is the same wall: the retry goes to Haiku, and the message
             # names the fix (gemini-3.7 on 2026-10-12, gemini-3.8 on 2026-11-30).
-            if model.startswith(("gemini", "agy://")) and re.search(r"quota reached|RESOURCE_EXHAUSTED|not recognized as a known model", str(e)):
-                if "not recognized" in str(e):
-                    print(f"  agy no longer knows {model}; update DEFAULT_GEMINI from `agy models`", file=sys.stderr)
+            retired = "not recognized as a known model" in str(e)
+            if model.startswith(("gemini", "agy://")) and retired and (current := agy_same_tier(model)):
+                print(f"  agy no longer knows {model}; retrying on {current} (update DEFAULT_GEMINI)", file=sys.stderr)
+                model = current
+            elif model.startswith(("gemini", "agy://")) and (retired or re.search(r"quota reached|RESOURCE_EXHAUSTED", str(e))):
                 model = "claude-p-haiku"
                 print("  retrying via claude-p-haiku", file=sys.stderr)
 
@@ -1003,17 +1023,19 @@ def selftest():
     finally:
         subprocess.run = real_run
 
-    # agy retired the model name: same move to Haiku, not two failed attempts.
+    # agy retired the model name: the retry re-resolves the same tier from `agy models` and stays on agy.
     calls.clear()
     def fake_retired(cmd, **kw):
-        calls.append(cmd[0])
-        if cmd[0] == "agy":
-            return subprocess.CompletedProcess(cmd, 1, "", 'error: invalid model selection: model gemini-x is not recognized as a known model or custom model in settings')
+        calls.append(cmd[:2] if cmd[1] == "models" else cmd[:3])
+        if cmd[1] == "models":
+            return subprocess.CompletedProcess(cmd, 0, "gemini-9-x-high\tX\ngemini-9-x-low\tX\n", "")
+        if cmd[0] == "agy" and cmd[2] == DEFAULT_GEMINI:
+            return subprocess.CompletedProcess(cmd, 1, "", 'error: model gemini-x is not recognized as a known model or custom model in settings')
         return subprocess.CompletedProcess(cmd, 0, "SUMMARY: Fallback works\nTAGS: [a, b]", "")
     subprocess.run = fake_retired
     try:
         assert generate_summary_and_tags("x" * 500, DEFAULT_GEMINI) == ("Fallback works", ["a", "b"])
-        assert calls == ["agy", "claude"], calls
+        assert calls == [["agy", "--model", DEFAULT_GEMINI], ["agy", "models"], ["agy", "--model", "gemini-9-x-low"]], calls
     finally:
         subprocess.run = real_run
 
