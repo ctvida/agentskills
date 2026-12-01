@@ -41,7 +41,7 @@ _LOCAL_COMMAND_OUTPUT_RE = re.compile(r"^\s*<local-command-(?:stdout|stderr)>", 
 
 # agy retires model names (gemini-3.7-flash-medium went on 2026-10-12, which
 # failed every export); `agy --model x` with a bad name lists the current ones.
-DEFAULT_GEMINI = "gemini-4-neon-low"  # from `agy models`, 2026-11-30
+DEFAULT_GEMINI = "gemini-4-hydrogen-low"  # from `agy models`, 2026-11-30
 
 def is_ai_meta_command(text: str) -> bool:
     """Return True if a user message is a slash-command about the AI/harness itself.

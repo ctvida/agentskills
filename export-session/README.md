@@ -39,7 +39,7 @@ agent's context on every invocation.
 ## Model selection
 
 The skill picks the fastest, cheapest available option. If `agy` CLI is available,
-it defaults to `gemini-4-neon-low` (the `DEFAULT_GEMINI` constant in `scripts/session-exporter.py`;
+it defaults to `gemini-4-hydrogen-low` (the `DEFAULT_GEMINI` constant in `scripts/session-exporter.py`;
 `agy models` lists the current ids), which avoids burning Claude subscription limits.
 If agy is out of quota or no longer knows the model, the summary retries on Haiku. In Claude Code without `agy`,
 it falls back to `claude -p` (Haiku).
@@ -50,7 +50,7 @@ Override per-command via `--model` or globally via `CLAUDE_EXPORT_MODEL`:
 export-session --model gemini-4
 export-session --model claude-p-haiku
 
-export CLAUDE_EXPORT_MODEL="gemini-4-neon-low"
+export CLAUDE_EXPORT_MODEL="gemini-4-hydrogen-low"
 export CLAUDE_EXPORT_MODEL="claude-p-haiku"
 export CLAUDE_EXPORT_MODEL="omlx://Ornith-1.0-9B-4bit"   # local omlx server, localhost:8000 (OMLX_URL)
 export CLAUDE_EXPORT_MODEL="claude-p-sonnet"            # claude-p-haiku too; both spend the session limit
