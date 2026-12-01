@@ -278,7 +278,7 @@ model_used: haiku
 ## How it works
 
 1. **Session extraction**: Retrieves the specified session (current or by ID) via Claude or Antigravity IDE introspection
-2. **Summary + tags**: Summarizer reads the conversation and generates semantic tags and a one-line summary (defaults to `gemini-4-hydrogen-low` via `agy` if available, retrying on Claude Haiku when agy is out of quota or no longer knows the model; Claude Haiku when agy is absent)
+2. **Summary + tags**: Summarizer reads the conversation and generates semantic tags and a one-line summary (defaults to `gemini-4-hydrogen-low` via `agy` if available, re-resolving the same tier from `agy models` when agy retires it, retrying on Claude Haiku when agy is out of quota; Claude Haiku when agy is absent)
 3. **Project inference**: Automatically detects project root and target folder, or prompts interactively if ambiguous
 4. **Directory creation**: Creates `.workbench/sessions/` if needed
 5. **Markdown formatting**: Exports conversation with clean formatting and metadata
