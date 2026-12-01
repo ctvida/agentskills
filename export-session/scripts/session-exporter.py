@@ -418,7 +418,7 @@ TAGS: [tag1, tag2, tag3, ...]"""
                 model_name = model
                 if "://" in model:
                     model_name = model.split("://")[1]
-                if model_name in ("gemini", "gemini-3.8"):
+                if model_name in ("gemini", "gemini-4"):
                     model_name = DEFAULT_GEMINI
                 result = subprocess.run(
                     ["agy", "--model", model_name, "-p", prompt],
@@ -764,7 +764,7 @@ def main():
     parser = argparse.ArgumentParser(description="Export Claude/Antigravity sessions to markdown")
     parser.add_argument("--session-id", default="", help="Session ID to export")
     parser.add_argument("--transcript", default="", help="Optional explicit path to transcript file")
-    parser.add_argument("--model", default="", help="Summarizer model (e.g. gemini-3.8, claude-p-haiku)")
+    parser.add_argument("--model", default="", help="Summarizer model (e.g. gemini-4, claude-p-haiku)")
     parser.add_argument("--output-dir", default="", help="Output directory")
     parser.add_argument("--user-note", default="", help="Optional user note")
     parser.add_argument("--project-root", default="",
