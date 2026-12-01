@@ -41,7 +41,7 @@ _LOCAL_COMMAND_OUTPUT_RE = re.compile(r"^\s*<local-command-(?:stdout|stderr)>", 
 
 # agy retires model names (gemini-3.7-flash-medium went on 2026-10-12, which
 # failed every export); `agy --model x` with a bad name lists the current ones.
-DEFAULT_GEMINI = "gemini-3.8-flash-medium"
+DEFAULT_GEMINI = "gemini-4-neon-low"  # from `agy models`, 2026-11-30
 
 def is_ai_meta_command(text: str) -> bool:
     """Return True if a user message is a slash-command about the AI/harness itself.
@@ -481,9 +481,13 @@ TAGS: [tag1, tag2, tag3, ...]"""
             print(f"Summary attempt {attempt}/2 failed via {model}: {e}", file=sys.stderr)
             # agy's quota is a real model being out, not a bad answer: the retry goes to Haiku on the
             # subscription instead of hitting the same wall (2026-11-30, quota out ~63h).
-            if model.startswith(("gemini", "agy://")) and re.search(r"quota reached|RESOURCE_EXHAUSTED", str(e)):
+            # A retired model name is the same wall: the retry goes to Haiku, and the message
+            # names the fix (gemini-3.7 on 2026-10-12, gemini-3.8 on 2026-11-30).
+            if model.startswith(("gemini", "agy://")) and re.search(r"quota reached|RESOURCE_EXHAUSTED|not recognized as a known model", str(e)):
+                if "not recognized" in str(e):
+                    print(f"  agy no longer knows {model}; update DEFAULT_GEMINI from `agy models`", file=sys.stderr)
                 model = "claude-p-haiku"
-                print("  agy quota is out; retrying via claude-p-haiku", file=sys.stderr)
+                print("  retrying via claude-p-haiku", file=sys.stderr)
 
     print(
         f"Error: {model} produced no usable summary in 2 attempts. Nothing was written.\n"
@@ -993,6 +997,20 @@ def selftest():
             return subprocess.CompletedProcess(cmd, 3, "", "error: Individual quota reached. Resets in 62h.")
         return subprocess.CompletedProcess(cmd, 0, "SUMMARY: Fallback works\nTAGS: [a, b]", "")
     subprocess.run = fake_run
+    try:
+        assert generate_summary_and_tags("x" * 500, DEFAULT_GEMINI) == ("Fallback works", ["a", "b"])
+        assert calls == ["agy", "claude"], calls
+    finally:
+        subprocess.run = real_run
+
+    # agy retired the model name: same move to Haiku, not two failed attempts.
+    calls.clear()
+    def fake_retired(cmd, **kw):
+        calls.append(cmd[0])
+        if cmd[0] == "agy":
+            return subprocess.CompletedProcess(cmd, 1, "", 'error: invalid model selection: model gemini-x is not recognized as a known model or custom model in settings')
+        return subprocess.CompletedProcess(cmd, 0, "SUMMARY: Fallback works\nTAGS: [a, b]", "")
+    subprocess.run = fake_retired
     try:
         assert generate_summary_and_tags("x" * 500, DEFAULT_GEMINI) == ("Fallback works", ["a", "b"])
         assert calls == ["agy", "claude"], calls
