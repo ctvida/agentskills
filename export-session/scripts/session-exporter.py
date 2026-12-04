@@ -426,7 +426,9 @@ TAGS: [tag1, tag2, tag3, ...]"""
                 # claude -p spends the subscription's session limit; the suffix picks the model
                 pick = ["--model", model.rsplit("-", 1)[1]] if model != "claude-p" else []
                 result = subprocess.run(
-                    ["claude", "-p", *pick, prompt],
+                    # bare: no MCP servers, plugins or CLAUDE.md for a two-line answer (~105K tokens, 2026-12-03)
+                    ["claude", "-p", *pick, "--strict-mcp-config", "--setting-sources", "",
+                     "--disable-slash-commands", "--tools", "", "--", prompt],
                     input="",
                     capture_output=True,
                     text=True,
