@@ -648,6 +648,46 @@ def redact(text: str, terms: list[str]) -> tuple[str, int]:
 EXIT_NO_TRANSCRIPT = 3
 
 
+CARD_BYTES = 10_000        # agentic-os probes.context_findings, the nightly context_hygiene probe
+NEXT_ACTION_CHARS = 2_500
+DATED = re.compile(r"^## .*\b\d{4}-\d{2}-\d{2}\b.*$", re.M)
+
+
+def rollover_card(idx: Path) -> list[str]:
+    """Progressive disclosure, done here instead of remembered: over budget, every
+    dated `## ... YYYY-MM-DD` section but the newest moves verbatim to findings.md
+    beside the card, newest first. trading-system's card reached 15,962 bytes on
+    2026-12-11 because the move was a habit. Returns what is still wrong."""
+    text = idx.read_text()
+    if len(text.encode()) > CARD_BYTES:
+        heads = list(DATED.finditer(text))
+        if len(heads) > 1:
+            def end(m):  # a section runs to the next `## ` heading or the end
+                n = re.search(r"^## ", text[m.end():], re.M)
+                return m.end() + n.start() if n else len(text)
+            ranked = sorted(heads, key=lambda m: re.search(r"\d{4}-\d{2}-\d{2}", m[0])[0], reverse=True)
+            move = sorted(ranked[1:], key=lambda m: m.start())
+            chunks = [text[m.start():end(m)].rstrip() + "\n" for m in move]
+            for m in reversed(move):
+                text = text[:m.start()] + text[end(m):]
+            f = idx.parent / "findings.md"
+            old = f.read_text() if f.exists() else f"# {idx.parent.name}: findings and earlier state\n\nMoved from `_index.md` by /export-session to keep the card under {CARD_BYTES:,} bytes.\n"
+            first = re.search(r"^## ", old, re.M)
+            at = first.start() if first else len(old)
+            f.write_text(old[:at].rstrip() + "\n\n" + "\n".join(chunks) + "\n" + old[at:])
+            idx.write_text(text)
+            print(f"card rollover: {len(chunks)} dated section(s) moved to {f}", file=sys.stderr)
+    left = []
+    size = len(text.encode())
+    if size > CARD_BYTES:
+        left.append(f"{idx} is {size:,} bytes, over {CARD_BYTES:,}: move finished detail to findings.md")
+    fm = re.search(r"^---\n(.*?)\n---", text, re.S)
+    na = extract_next_action_from_yaml(fm[1]) if fm else ""
+    if na and len(na) > NEXT_ACTION_CHARS:
+        left.append(f"next_action is {len(na):,} characters, over {NEXT_ACTION_CHARS:,}: move detail into the card body")
+    return left
+
+
 def validate_next_action(text: str) -> list[str]:
     """Validate next_action text according to resume point rules.
 
@@ -834,14 +874,12 @@ def main():
         if idx_file.is_file():
             try:
                 fm_match = re.search(r"^---\n(.*?)\n---", idx_file.read_text(errors="ignore"), re.DOTALL)
-                if fm_match:
-                    na_val = extract_next_action_from_yaml(fm_match.group(1))
-                    if na_val:
-                        errors = validate_next_action(na_val)
-                        if errors:
-                            print(f"\n⚠️  Resume point validation warning in {idx_file}:", file=sys.stderr)
-                            for err in errors:
-                                print(f"   - {err}", file=sys.stderr)
+                na_val = extract_next_action_from_yaml(fm_match.group(1)) if fm_match else ""
+                errors = (validate_next_action(na_val) if na_val else []) + rollover_card(idx_file)
+                if errors:
+                    print(f"\n⚠️  Resume point validation warning in {idx_file}:", file=sys.stderr)
+                    for err in errors:
+                        print(f"   - {err}", file=sys.stderr)
             except Exception:
                 pass
 
