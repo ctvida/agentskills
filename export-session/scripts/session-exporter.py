@@ -476,7 +476,9 @@ TAGS: [tag1, tag2, tag3, ...]"""
                 raise ValueError(f"Unknown model: {model}")
 
             if result.returncode != 0:
-                raise RuntimeError(f"exit {result.returncode}: {result.stderr.strip()[:300]}")
+                # The end, not the start: agy prints config warnings first and the error last, so the
+                # quota line was cut off and the Haiku retry below never ran (2026-12-19).
+                raise RuntimeError(f"exit {result.returncode}: {result.stderr.strip()[-600:]}")
 
             output = result.stdout.strip()
 
@@ -1054,7 +1056,7 @@ def selftest():
     def fake_run(cmd, **kw):
         calls.append(cmd[0])
         if cmd[0] == "agy":
-            return subprocess.CompletedProcess(cmd, 3, "", "error: Individual quota reached. Resets in 62h.")
+            return subprocess.CompletedProcess(cmd, 3, "", "warning: ignored rule\n" * 50 + "error: Individual quota reached. Resets in 62h.")
         return subprocess.CompletedProcess(cmd, 0, "SUMMARY: Fallback works\nTAGS: [a, b]", "")
     subprocess.run = fake_run
     try:
