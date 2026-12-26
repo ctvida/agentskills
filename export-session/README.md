@@ -38,11 +38,11 @@ agent's context on every invocation.
 
 ## Model selection
 
-The skill picks the fastest, cheapest available option. If `agy` CLI is available,
-it defaults to `gemini-4-hydrogen-low` (the `DEFAULT_GEMINI` constant in `scripts/session-exporter.py`;
-`agy models` lists the current ids), which avoids burning Claude subscription limits.
-If agy no longer knows the model, the retry takes the same tier from `agy models`; if agy is out of quota, it retries on Haiku. In Claude Code without `agy`,
-it falls back to `claude -p` (Haiku).
+The session's own provider summarizes it. In Claude Code that is Haiku through `claude -p`,
+one small call on the subscription. In Antigravity or a plain terminal it is
+`gemini-4-hydrogen-low` through the `agy` CLI (the `DEFAULT_GEMINI` constant in
+`scripts/session-exporter.py`; `agy models` lists the current ids).
+If agy no longer knows the model, the retry takes the same tier from `agy models`; if agy is out of quota or absent, it uses Haiku.
 
 Override per-command via `--model` or globally via `CLAUDE_EXPORT_MODEL`:
 

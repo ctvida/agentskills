@@ -98,7 +98,13 @@ def get_model(cli_model: Optional[str] = None) -> str:
     if env_model := os.getenv("CLAUDE_EXPORT_MODEL"):
         return env_model
 
-    # 3. Prefer Gemini Flash via agy CLI if available (fast, 1M context, saves Claude quota)
+    # 3. The session's own provider: a Claude Code session is summarized by Haiku, never
+    # sent to Gemini just because agy is installed (2026-12-25). Read from the environment:
+    # detect_harness() calls any machine with `claude` on it claude-code.
+    if os.getenv("CLAUDECODE") or os.getenv("CLAUDE_CODE_SESSION_ID") or os.getenv("CLAUDE_SESSION_ID"):
+        return "claude-p-haiku"
+
+    # Antigravity, or a plain terminal: Gemini Flash via the agy CLI if available
     try:
         subprocess.run(["agy", "--version"], capture_output=True, check=True, timeout=2)
         return DEFAULT_GEMINI
